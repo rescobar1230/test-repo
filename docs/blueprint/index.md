@@ -24,3 +24,4 @@ Approved 2026-11-23 (label `blueprint:approved` on issue #1; Decision register c
 ## Amendment log
 
 - **A1** (2026-11-23, question #6): materials.md red-state check command `pytest -q --collect-only -q` → `pytest --collect-only -q` (the doubled `-q` prints per-file counts, not ids). Work order #2 updated to match.
+- **A2** (2026-11-23, question #7): Work order #4 line "Ties are ordered by first appearance in the input." removed; it contradicted US7, the counter interface, and C4/C5/A7. Ties stay alphabetical. No Sheet change.
