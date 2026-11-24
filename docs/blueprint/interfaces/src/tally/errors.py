@@ -1,0 +1,21 @@
+"""Errors raised by tally. Final: no bodies to fill."""
+
+
+class TallyError(Exception):
+    """Base class for every tally failure the CLI reports."""
+
+
+class InputNotFoundError(TallyError):
+    """The input file does not exist."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__(f"file not found: {path}")
+        self.path = path
+
+
+class InvalidTopError(TallyError):
+    """The requested number of top words is below 1."""
+
+    def __init__(self, top: int) -> None:
+        super().__init__(f"--top must be at least 1, got {top}")
+        self.top = top

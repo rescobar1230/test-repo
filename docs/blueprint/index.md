@@ -1,0 +1,26 @@
+# Blueprint: tally
+
+- **Spec:** `.scratch/s3-trial/spec.md` (agent-workspace vault), user stories US1–US9.
+- **Repo:** `rescobar1230/test-repo`. Integration branch `blueprint/tally`.
+- **Protocol:** `/home/rigo/.omp/agent/blueprint/PROTOCOL.md`.
+
+## Sheets
+
+- [structure](structure.md) · [materials](materials.md) · [conventions](conventions.md) · [interfaces](interfaces/) · [tests](tests.md) · [sequence](sequence.md)
+
+## Units
+
+| Unit | Title | Blocked by |
+| --- | --- | --- |
+| 01 | Foundation | none |
+| 02 | Tokenizer | 01 |
+| 03 | Counter | 01 |
+| 04 | CLI (assembly) | 02, 03 |
+
+## Approval
+
+_Pending._
+
+## Amendment log
+
+_None._
