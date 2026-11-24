@@ -19,7 +19,7 @@
 
 ## Approval
 
-_Pending._
+Approved 2026-11-23 (label `blueprint:approved` on issue #1; Decision register comment on #1). Approval given by the operating agent under the user's explicit delegation for the S3 trial. Approval confirms every seam in tests.md (S-T, S-C, S-A) as user-confirmed.
 
 ## Amendment log
 
