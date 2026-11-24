@@ -25,7 +25,7 @@ def run_tally() -> RunTally:
         env: dict[str, str] | None = None,
         text: bool = True,
     ) -> tuple[int, Any, Any]:
-        """Run the CLI with args, optional stdin, stdout target, and extra env."""
+        """Run the CLI and return (exit_code, stdout, stderr) for args, stdin, stdout, and env."""
         capture_stdout = stdout is None
         completed = subprocess.run(
             [
