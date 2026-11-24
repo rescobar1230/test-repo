@@ -28,3 +28,11 @@ class InputReadError(TallyError):
         super().__init__(f"cannot read {path}: {reason}")
         self.path = path
         self.reason = reason
+
+
+class OutputWriteError(TallyError):
+    """Writing the result to stdout failed."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"cannot write output: {reason}")
+        self.reason = reason

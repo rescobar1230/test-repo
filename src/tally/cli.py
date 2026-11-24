@@ -5,9 +5,16 @@ import json
 import os
 import sys
 from collections.abc import Sequence
+from io import TextIOWrapper
 
 from tally.counter import count
-from tally.errors import InputNotFoundError, InputReadError, InvalidTopError, TallyError
+from tally.errors import (
+    InputNotFoundError,
+    InputReadError,
+    InvalidTopError,
+    OutputWriteError,
+    TallyError,
+)
 from tally.tokenizer import tokenize
 
 
@@ -31,13 +38,21 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _decode(data: bytes, path: str) -> str:
+    """Return data decoded as strict UTF-8, raising InputReadError otherwise."""
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise InputReadError(path, "invalid UTF-8") from None
+
+
 def _read_input(path: str | None) -> str:
     """Return the text read from path, or from stdin when path is None."""
     if path is None:
-        return sys.stdin.buffer.read().decode("utf-8")
+        return _decode(sys.stdin.buffer.read(), "<stdin>")
     try:
-        with open(path, encoding="utf-8") as handle:
-            return handle.read()
+        with open(path, "rb") as handle:
+            return _decode(handle.read(), path)
     except FileNotFoundError:
         raise InputNotFoundError(path) from None
     except OSError as error:
@@ -51,30 +66,39 @@ def main(argv: Sequence[str] | None = None) -> int:
     ``--top`` is an int >= 1 (argparse rejects others with exit 2); default 5.
     Text output, one line each: ``total: <n>`` then ``<word> <count>`` per top word.
     JSON output: ``json.dumps({"total": n, "top": [{"word": w, "count": c}, ...]})`` on one line.
+    stdout is reconfigured to UTF-8 before writing; stdin and FILE are decoded as strict UTF-8.
     A ``TallyError`` prints ``tally: <message>`` to stderr and returns 1.
     ``FileNotFoundError`` while reading FILE raises ``InputNotFoundError(path)``; any
     other ``OSError`` while reading FILE raises ``InputReadError(path, exc.strerror or str(exc))``.
+    Invalid UTF-8 in FILE or stdin raises ``InputReadError(path or "<stdin>", "invalid UTF-8")``.
+    Output is written and ``sys.stdout.flush()`` called in one guarded block; any ``OSError``
+    there raises ``OutputWriteError(exc.strerror or str(exc))``. On ``BrokenPipeError`` stdout
+    is first redirected to ``os.devnull`` so the interpreter's final flush at exit prints nothing.
     """
     args = _build_parser().parse_args(argv)
     try:
         tally = count(tokenize(_read_input(args.file)), args.top)
+        try:
+            if isinstance(sys.stdout, TextIOWrapper):
+                sys.stdout.reconfigure(encoding="utf-8")
+            if args.json:
+                payload = {
+                    "total": tally.total,
+                    "top": [{"word": item.word, "count": item.count} for item in tally.top],
+                }
+                print(json.dumps(payload))
+            else:
+                print(f"total: {tally.total}")
+                for item in tally.top:
+                    print(f"{item.word} {item.count}")
+            sys.stdout.flush()
+        except OSError as error:
+            if isinstance(error, BrokenPipeError):
+                devnull = os.open(os.devnull, os.O_WRONLY)
+                os.dup2(devnull, sys.stdout.fileno())
+                os.close(devnull)
+            raise OutputWriteError(error.strerror or str(error)) from None
     except TallyError as error:
         print(f"tally: {error}", file=sys.stderr)
-        return 1
-    try:
-        if args.json:
-            payload = {
-                "total": tally.total,
-                "top": [{"word": item.word, "count": item.count} for item in tally.top],
-            }
-            print(json.dumps(payload))
-        else:
-            print(f"total: {tally.total}")
-            for item in tally.top:
-                print(f"{item.word} {item.count}")
-        sys.stdout.flush()
-    except BrokenPipeError as error:
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-        print(f"tally: cannot write output: {error.strerror}", file=sys.stderr)
         return 1
     return 0

@@ -44,7 +44,7 @@ b a c b a c d
 
 ## S-A: acceptance (`tests/acceptance/test_cli.py`)
 
-`run_tally(*args, stdin=None)` runs `[sys.executable, "-c", "import sys; from tally.cli import main; sys.exit(main())", *args]` with `PYTHONPATH=src`, cwd = repo root, and returns `(exit_code, stdout, stderr)`.
+Fixtures `run_tally` (text) and `run_tally_bytes` (bytes) in `tests/acceptance/conftest.py` run `[sys.executable, "-c", "import sys; from tally.cli import main; sys.exit(main())", *args]` from the repo root with `PYTHONPATH=src` and `LC_ALL=C.UTF-8` as the base env, and return `(exit_code, stdout, stderr)`; their exact signatures live in that file, not here. Every acceptance subprocess (including A11's console script) runs with `LC_ALL=C.UTF-8` to pin `strerror` text.
 
 | Id | Story | Invocation | Expected |
 | --- | --- | --- | --- |
@@ -60,3 +60,7 @@ b a c b a c d
 | A10 | US4 | `tests/fixtures/sample.txt --top 0` | exit 2; stdout empty; stderr contains `--top` |
 | A11 | US1 | the installed console script `Path(sys.executable).parent / "tally"` run directly with `tests/fixtures/sample.txt` (not via `run_tally`), cwd = repo root | exit 0; stdout first line `total: 14` |
 | A12 | US8 | `tests/fixtures` (a directory) | exit 1; stdout empty; stderr `tally: cannot read tests/fixtures: Is a directory\n` |
+| A13 | US8 | `tests/fixtures/sample.txt`, stdout = write end of an `os.pipe()` whose read end is closed before start | exit 1; stderr `tally: cannot write output: Broken pipe\n` |
+| A14 | US1 | stdin UTF-8 bytes `café café\n`, env `PYTHONIOENCODING=ascii` | exit 0; stdout bytes = UTF-8 of `total: 2\ncafé 2\n` |
+| A15 | US8 | `tests/fixtures/sample.txt`, stdout opened on `/dev/full` | exit 1; stderr `tally: cannot write output: No space left on device\n` |
+| A16 | US8 | stdin bytes `b"\xff\xfe bad\n"` | exit 1; stdout empty; stderr `tally: cannot read <stdin>: invalid UTF-8\n` |
