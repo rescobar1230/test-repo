@@ -59,3 +59,4 @@ b a c b a c d
 | A9 | US9 | `tests/fixtures/sample.txt --top 2 --json` | exit 0; stdout `{"total": 14, "top": [{"word": "the", "count": 4}, {"word": "cat", "count": 2}]}\n` |
 | A10 | US4 | `tests/fixtures/sample.txt --top 0` | exit 2; stdout empty; stderr contains `--top` |
 | A11 | US1 | the installed console script `Path(sys.executable).parent / "tally"` run directly with `tests/fixtures/sample.txt` (not via `run_tally`), cwd = repo root | exit 0; stdout first line `total: 14` |
+| A12 | US8 | `tests/fixtures` (a directory) | exit 1; stdout empty; stderr `tally: cannot read tests/fixtures: Is a directory\n` |

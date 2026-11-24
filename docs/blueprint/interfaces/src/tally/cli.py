@@ -11,5 +11,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     Text output, one line each: ``total: <n>`` then ``<word> <count>`` per top word.
     JSON output: ``json.dumps({"total": n, "top": [{"word": w, "count": c}, ...]})`` on one line.
     A ``TallyError`` prints ``tally: <message>`` to stderr and returns 1.
+    ``FileNotFoundError`` while reading FILE raises ``InputNotFoundError(path)``; any
+    other ``OSError`` while reading FILE raises ``InputReadError(path, exc.strerror or str(exc))``.
     """
     raise NotImplementedError

@@ -25,3 +25,4 @@ Approved 2026-11-23 (label `blueprint:approved` on issue #1; Decision register c
 
 - **A1** (2026-11-23, question #6): materials.md red-state check command `pytest -q --collect-only -q` → `pytest --collect-only -q` (the doubled `-q` prints per-file counts, not ids). Work order #2 updated to match.
 - **A2** (2026-11-23, question #7): Work order #4 line "Ties are ordered by first appearance in the input." removed; it contradicted US7, the counter interface, and C4/C5/A7. Ties stay alphabetical. No Sheet change.
+- **A3** (2026-11-23, question #8): `InputReadError` added (errors.py interface and src); cli.py interface states FileNotFoundError → `InputNotFoundError`, other OSError → `InputReadError`; acceptance A12 added (tests.md, test_cli.py); conventions failure list adds "unreadable input file"; structure errors row and acceptance row A1–A12; sequence row 04 A1–A12. Work order #5 updated to match.

@@ -19,3 +19,12 @@ class InvalidTopError(TallyError):
     def __init__(self, top: int) -> None:
         super().__init__(f"--top must be at least 1, got {top}")
         self.top = top
+
+
+class InputReadError(TallyError):
+    """The input file exists but cannot be read."""
+
+    def __init__(self, path: str, reason: str) -> None:
+        super().__init__(f"cannot read {path}: {reason}")
+        self.path = path
+        self.reason = reason

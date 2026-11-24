@@ -59,8 +59,9 @@ def test_stdout(
     [
         (("missing.txt",), 1, "tally: file not found: missing.txt\n", True),
         ((SAMPLE, "--top", "0"), 2, "--top", False),
+        (("tests/fixtures",), 1, "tally: cannot read tests/fixtures: Is a directory\n", True),
     ],
-    ids=["A8", "A10"],
+    ids=["A8", "A10", "A12"],
 )
 def test_errors(
     run_tally: RunTally,
