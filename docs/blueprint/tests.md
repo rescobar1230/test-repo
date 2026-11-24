@@ -44,7 +44,7 @@ b a c b a c d
 
 ## S-A: acceptance (`tests/acceptance/test_cli.py`)
 
-`run_tally(*args, stdin=None)` runs `[sys.executable, "-c", "import sys; from tally.cli import main; sys.exit(main())", *args]` with `PYTHONPATH=src`, cwd = repo root, and returns `(exit_code, stdout, stderr)`. Every acceptance subprocess (including A11's console script) runs with `LC_ALL=C.UTF-8` to pin `strerror` text.
+`run_tally(*args, stdin=None, stdout=None, env=None, text=True)` runs `[sys.executable, "-c", "import sys; from tally.cli import main; sys.exit(main())", *args]` with `PYTHONPATH=src` and `LC_ALL=C.UTF-8` as the base env (`env` is merged over it), cwd = repo root, and returns `(exit_code, stdout, stderr)`; stdin is `str` or `bytes`, stdout is a file descriptor or binary file target (when one is given, the returned stdout is `""` or `b""`), and `text=False` returns bytes. Every acceptance subprocess (including A11's console script) runs with `LC_ALL=C.UTF-8` to pin `strerror` text.
 
 | Id | Story | Invocation | Expected |
 | --- | --- | --- | --- |
