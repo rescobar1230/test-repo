@@ -3,14 +3,13 @@
 import os
 import subprocess
 import sys
-from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 import pytest
 
+from tests.acceptance.conftest import LOCALE_ENV, RunTally, RunTallyBytes
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
-RunTally = Callable[..., tuple[int, Any, Any]]
 
 SAMPLE = "tests/fixtures/sample.txt"
 TIES = "tests/fixtures/ties.txt"
@@ -122,13 +121,13 @@ def test_output_write_failure(
     ids=["A14"],
 )
 def test_utf8_stdout_with_ascii_stdio(
-    run_tally: RunTally,
+    run_tally_bytes: RunTallyBytes,
     stdin: bytes,
     env: dict[str, str],
     expected_stdout: bytes,
 ) -> None:
     """Write UTF-8 stdout bytes even when the stdio encoding is ASCII."""
-    exit_code, stdout, stderr = run_tally(stdin=stdin, env=env, text=False)
+    exit_code, stdout, stderr = run_tally_bytes(stdin=stdin, env=env)
     assert exit_code == 0
     assert stdout == expected_stdout
     assert stderr == b""
@@ -140,12 +139,12 @@ def test_utf8_stdout_with_ascii_stdio(
     ids=["A16"],
 )
 def test_invalid_utf8_stdin(
-    run_tally: RunTally,
+    run_tally_bytes: RunTallyBytes,
     stdin: bytes,
     expected_stderr: bytes,
 ) -> None:
     """Reject non-UTF-8 stdin with no stdout and an input-read error."""
-    exit_code, stdout, stderr = run_tally(stdin=stdin, text=False)
+    exit_code, stdout, stderr = run_tally_bytes(stdin=stdin)
     assert exit_code == 1
     assert stdout == b""
     assert stderr == expected_stderr
@@ -165,7 +164,7 @@ def test_installed_console_script(args: tuple[str, ...], expected_first_line: st
         capture_output=True,
         text=True,
         cwd=REPO_ROOT,
-        env={**os.environ, "LC_ALL": "C.UTF-8"},
+        env={**os.environ, **LOCALE_ENV},
         check=False,
     )
     assert completed.returncode == 0
