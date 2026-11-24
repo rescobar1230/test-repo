@@ -93,10 +93,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                     print(f"{item.word} {item.count}")
             sys.stdout.flush()
         except OSError as error:
-            if isinstance(error, BrokenPipeError):
-                devnull = os.open(os.devnull, os.O_WRONLY)
-                os.dup2(devnull, sys.stdout.fileno())
-                os.close(devnull)
+            devnull = os.open(os.devnull, os.O_WRONLY)
+            os.dup2(devnull, sys.stdout.fileno())
+            os.close(devnull)
             raise OutputWriteError(error.strerror or str(error)) from None
     except TallyError as error:
         print(f"tally: {error}", file=sys.stderr)
