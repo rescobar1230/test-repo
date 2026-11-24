@@ -2,11 +2,12 @@
 
 import argparse
 import json
+import os
 import sys
 from collections.abc import Sequence
 
 from tally.counter import count
-from tally.errors import InputNotFoundError, InputReadError, TallyError
+from tally.errors import InputNotFoundError, InputReadError, InvalidTopError, TallyError
 from tally.tokenizer import tokenize
 
 
@@ -17,7 +18,7 @@ def _positive_int(value: str) -> int:
     except ValueError:
         raise argparse.ArgumentTypeError(f"invalid int value: {value!r}") from None
     if parsed < 1:
-        raise argparse.ArgumentTypeError(f"--top must be at least 1, got {parsed}")
+        raise argparse.ArgumentTypeError(str(InvalidTopError(parsed)))
     return parsed
 
 
@@ -33,7 +34,7 @@ def _build_parser() -> argparse.ArgumentParser:
 def _read_input(path: str | None) -> str:
     """Return the text read from path, or from stdin when path is None."""
     if path is None:
-        return sys.stdin.read()
+        return sys.stdin.buffer.read().decode("utf-8")
     try:
         with open(path, encoding="utf-8") as handle:
             return handle.read()
@@ -60,14 +61,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     except TallyError as error:
         print(f"tally: {error}", file=sys.stderr)
         return 1
-    if args.json:
-        payload = {
-            "total": tally.total,
-            "top": [{"word": item.word, "count": item.count} for item in tally.top],
-        }
-        print(json.dumps(payload))
-    else:
-        print(f"total: {tally.total}")
-        for item in tally.top:
-            print(f"{item.word} {item.count}")
+    try:
+        if args.json:
+            payload = {
+                "total": tally.total,
+                "top": [{"word": item.word, "count": item.count} for item in tally.top],
+            }
+            print(json.dumps(payload))
+        else:
+            print(f"total: {tally.total}")
+            for item in tally.top:
+                print(f"{item.word} {item.count}")
+        sys.stdout.flush()
+    except BrokenPipeError as error:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        print(f"tally: cannot write output: {error.strerror}", file=sys.stderr)
+        return 1
     return 0
