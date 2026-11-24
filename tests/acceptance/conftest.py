@@ -5,19 +5,28 @@ import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import IO, Any
 
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-RunTally = Callable[..., tuple[int, str, str]]
+RunTally = Callable[..., tuple[int, Any, Any]]
+BASE_ENV = {**os.environ, "PYTHONPATH": "src", "LC_ALL": "C.UTF-8"}
 
 
 @pytest.fixture
 def run_tally() -> RunTally:
     """Return a helper that runs the tally CLI as a subprocess."""
 
-    def run(*args: str, stdin: str | None = None) -> tuple[int, str, str]:
-        """Run the CLI with args and optional stdin, returning (exit_code, stdout, stderr)."""
+    def run(
+        *args: str,
+        stdin: str | bytes | None = None,
+        stdout: int | IO[bytes] | None = None,
+        env: dict[str, str] | None = None,
+        text: bool = True,
+    ) -> tuple[int, Any, Any]:
+        """Run the CLI with args, optional stdin, stdout target, and extra env."""
+        capture_stdout = stdout is None
         completed = subprocess.run(
             [
                 sys.executable,
@@ -27,12 +36,17 @@ def run_tally() -> RunTally:
             ],
             input=stdin,
             stdin=subprocess.DEVNULL if stdin is None else None,
-            capture_output=True,
-            text=True,
+            stdout=subprocess.PIPE if capture_stdout else stdout,
+            stderr=subprocess.PIPE,
+            text=text,
             cwd=REPO_ROOT,
-            env={**os.environ, "PYTHONPATH": "src"},
+            env={**BASE_ENV, **(env or {})},
             check=False,
         )
-        return completed.returncode, completed.stdout, completed.stderr
+        return (
+            completed.returncode,
+            completed.stdout if capture_stdout else ("" if text else b""),
+            completed.stderr,
+        )
 
     return run

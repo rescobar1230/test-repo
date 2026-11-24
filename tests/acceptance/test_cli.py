@@ -1,14 +1,16 @@
 """Acceptance tests S-A: the tally CLI as a process."""
 
+import os
 import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-RunTally = Callable[..., tuple[int, str, str]]
+RunTally = Callable[..., tuple[int, Any, Any]]
 
 SAMPLE = "tests/fixtures/sample.txt"
 TIES = "tests/fixtures/ties.txt"
@@ -81,6 +83,75 @@ def test_errors(
 
 
 @pytest.mark.parametrize(
+    ("mode", "expected_stderr"),
+    [
+        ("pipe", "tally: cannot write output: Broken pipe\n"),
+        ("devfull", "tally: cannot write output: No space left on device\n"),
+    ],
+    ids=["A13", "A15"],
+)
+def test_output_write_failure(
+    run_tally: RunTally,
+    mode: str,
+    expected_stderr: str,
+) -> None:
+    """Report a failed stdout write on stderr and exit 1."""
+    if mode == "pipe":
+        read_fd, write_fd = os.pipe()
+        os.close(read_fd)
+        try:
+            exit_code, _stdout, stderr = run_tally(SAMPLE, stdout=write_fd)
+        finally:
+            os.close(write_fd)
+    else:
+        with open("/dev/full", "wb") as full:
+            exit_code, _stdout, stderr = run_tally(SAMPLE, stdout=full)
+    assert exit_code == 1
+    assert stderr == expected_stderr
+
+
+@pytest.mark.parametrize(
+    ("stdin", "env", "expected_stdout"),
+    [
+        (
+            "café café\n".encode(),
+            {"PYTHONIOENCODING": "ascii"},
+            "total: 2\ncafé 2\n".encode(),
+        )
+    ],
+    ids=["A14"],
+)
+def test_utf8_stdout_with_ascii_stdio(
+    run_tally: RunTally,
+    stdin: bytes,
+    env: dict[str, str],
+    expected_stdout: bytes,
+) -> None:
+    """Write UTF-8 stdout bytes even when the stdio encoding is ASCII."""
+    exit_code, stdout, stderr = run_tally(stdin=stdin, env=env, text=False)
+    assert exit_code == 0
+    assert stdout == expected_stdout
+    assert stderr == b""
+
+
+@pytest.mark.parametrize(
+    ("stdin", "expected_stderr"),
+    [(b"\xff\xfe bad\n", b"tally: cannot read <stdin>: invalid UTF-8\n")],
+    ids=["A16"],
+)
+def test_invalid_utf8_stdin(
+    run_tally: RunTally,
+    stdin: bytes,
+    expected_stderr: bytes,
+) -> None:
+    """Reject non-UTF-8 stdin with no stdout and an input-read error."""
+    exit_code, stdout, stderr = run_tally(stdin=stdin, text=False)
+    assert exit_code == 1
+    assert stdout == b""
+    assert stderr == expected_stderr
+
+
+@pytest.mark.parametrize(
     ("args", "expected_first_line"),
     [((SAMPLE,), "total: 14")],
     ids=["A11"],
@@ -94,6 +165,7 @@ def test_installed_console_script(args: tuple[str, ...], expected_first_line: st
         capture_output=True,
         text=True,
         cwd=REPO_ROOT,
+        env={**os.environ, "LC_ALL": "C.UTF-8"},
         check=False,
     )
     assert completed.returncode == 0
