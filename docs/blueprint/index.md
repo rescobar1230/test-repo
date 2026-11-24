@@ -23,4 +23,4 @@ Approved 2026-11-23 (label `blueprint:approved` on issue #1; Decision register c
 
 ## Amendment log
 
-_None._
+- **A1** (2026-11-23, question #6): materials.md red-state check command `pytest -q --collect-only -q` → `pytest --collect-only -q` (the doubled `-q` prints per-file counts, not ids). Work order #2 updated to match.

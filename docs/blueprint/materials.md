@@ -26,7 +26,7 @@ Follows `/home/rigo/.omp/agent/blueprint-defaults.md` except where noted.
 | single test file | `.venv/bin/pytest -q <path>` |
 | run | `.venv/bin/tally [FILE] [--top N] [--json]` |
 
-**Completion commands** (every Unit): typecheck, lint, and `.venv/bin/pytest -q <the Unit's test files>`. The Foundation unit's completion commands are install, typecheck, and lint. Separately, as a red-state check that is not a completion command, its `.venv/bin/pytest -q --collect-only -q` must list every test id from tests.md, and `.venv/bin/pytest -q` must report every one of them failing (its tests are red by design).
+**Completion commands** (every Unit): typecheck, lint, and `.venv/bin/pytest -q <the Unit's test files>`. The Foundation unit's completion commands are install, typecheck, and lint. Separately, as a red-state check that is not a completion command, its `.venv/bin/pytest --collect-only -q` must list every test id from tests.md, and `.venv/bin/pytest -q` must report every one of them failing (its tests are red by design).
 
 ## pyproject.toml tool config
 
