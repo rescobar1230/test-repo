@@ -1,6 +1,44 @@
 """Command-line entry point and composition root."""
 
+import argparse
+import json
+import sys
 from collections.abc import Sequence
+
+from tally.counter import count
+from tally.errors import InputNotFoundError, TallyError
+from tally.tokenizer import tokenize
+
+
+def _positive_int(value: str) -> int:
+    """Return value as an int >= 1, or raise an argparse error otherwise."""
+    try:
+        parsed = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid int value: {value!r}") from None
+    if parsed < 1:
+        raise argparse.ArgumentTypeError(f"--top must be at least 1, got {parsed}")
+    return parsed
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    """Return the argument parser for ``tally [FILE] [--top N] [--json]``."""
+    parser = argparse.ArgumentParser(prog="tally")
+    parser.add_argument("file", nargs="?", help="input file (default: stdin)")
+    parser.add_argument("--top", type=_positive_int, default=5, help="number of top words")
+    parser.add_argument("--json", action="store_true", help="print JSON instead of text")
+    return parser
+
+
+def _read_input(path: str | None) -> str:
+    """Return the text read from path, or from stdin when path is None."""
+    if path is None:
+        return sys.stdin.read()
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return handle.read()
+    except FileNotFoundError:
+        raise InputNotFoundError(path) from None
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -12,4 +50,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     JSON output: ``json.dumps({"total": n, "top": [{"word": w, "count": c}, ...]})`` on one line.
     A ``TallyError`` prints ``tally: <message>`` to stderr and returns 1.
     """
-    raise NotImplementedError
+    args = _build_parser().parse_args(argv)
+    try:
+        tally = count(tokenize(_read_input(args.file)), args.top)
+    except TallyError as error:
+        print(f"tally: {error}", file=sys.stderr)
+        return 1
+    if args.json:
+        payload = {
+            "total": tally.total,
+            "top": [{"word": item.word, "count": item.count} for item in tally.top],
+        }
+        print(json.dumps(payload))
+    else:
+        print(f"total: {tally.total}")
+        for item in tally.top:
+            print(f"{item.word} {item.count}")
+    return 0
