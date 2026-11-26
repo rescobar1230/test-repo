@@ -7,9 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.acceptance.conftest import LOCALE_ENV, RunTally, RunTallyBytes
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
+from tests.acceptance.conftest import LOCALE_ENV, REPO_ROOT, RunTally, RunTallyBytes
 
 SAMPLE = "tests/fixtures/sample.txt"
 TIES = "tests/fixtures/ties.txt"

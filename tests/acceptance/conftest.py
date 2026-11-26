@@ -24,7 +24,9 @@ class RunTally(Protocol):
         stdin: str | None = ...,
         stdout: int | IO[bytes] | None = ...,
         env: dict[str, str] | None = ...,
-    ) -> TextResult: ...
+    ) -> TextResult:
+        """Return (exit_code, stdout, stderr) as text for the given arguments and streams."""
+        ...
 
 
 class RunTallyBytes(Protocol):
@@ -36,7 +38,9 @@ class RunTallyBytes(Protocol):
         stdin: bytes | None = ...,
         stdout: int | IO[bytes] | None = ...,
         env: dict[str, str] | None = ...,
-    ) -> BytesResult: ...
+    ) -> BytesResult:
+        """Return (exit_code, stdout, stderr) as bytes for the given arguments and streams."""
+        ...
 
 
 @overload

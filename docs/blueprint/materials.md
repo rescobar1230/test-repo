@@ -20,23 +20,24 @@ Follows `/home/rigo/.omp/agent/blueprint-defaults.md` except where noted.
 | Purpose | Command |
 | --- | --- |
 | install | `python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'` |
-| typecheck | `.venv/bin/mypy --strict src tests` |
+| typecheck | `.venv/bin/mypy --strict src tests scripts` |
 | lint | `.venv/bin/ruff check . && .venv/bin/ruff format --check .` |
+| interfaces | `.venv/bin/python scripts/check_interfaces.py` |
 | test | `.venv/bin/pytest -q` |
 | single test file | `.venv/bin/pytest -q <path>` |
 | run | `.venv/bin/tally [FILE] [--top N] [--json]` |
 
-**Completion commands** (every Unit): typecheck, lint, and `.venv/bin/pytest -q <the Unit's test files>`. The Foundation unit's completion commands are install, typecheck, and lint. Separately, as a red-state check that is not a completion command, its `.venv/bin/pytest --collect-only -q` must list every test id from tests.md, and `.venv/bin/pytest -q` must report every one of them failing (its tests are red by design).
+**Completion commands** (every Unit): typecheck, lint, interfaces, and `.venv/bin/pytest -q <the Unit's test files>`. The Foundation unit's completion commands are install, typecheck, and lint. Separately, as a red-state check that is not a completion command, its `.venv/bin/pytest --collect-only -q` must list every test id from tests.md, and `.venv/bin/pytest -q --tb=no` must report every one of them failing (its tests are red by design; CI stays red until the assembly unit lands).
 
 ## pyproject.toml tool config
 
-- `[tool.ruff]` `target-version = "py314"`, `line-length = 100`; `[tool.ruff.lint]` `select = ["E", "F", "W", "I", "B", "UP", "SIM"]`.
-- `[tool.mypy]` `strict = true`, `python_version = "3.14"`.
+- `[tool.ruff]` `target-version = "py314"`, `line-length = 100`; `[tool.ruff.lint]` `select = ["E", "F", "W", "I", "B", "UP", "SIM", "D"]`, `ignore = ["D107"]`; `[tool.ruff.lint.pydocstyle]` `convention = "pep257"`.
+- `[tool.mypy]` `strict = true`, `disallow_any_explicit = true`, `python_version = "3.14"`.
 - `[tool.pytest.ini_options]` `testpaths = ["tests"]`, `pythonpath = ["src"]`.
 
 ## CI
 
-`.github/workflows/ci.yml`: on `push` and `pull_request`; one `ubuntu-latest` job: checkout, setup-python (`python-version-file: .python-version`), install, typecheck, lint, `.venv/bin/pytest -q`.
+`.github/workflows/ci.yml`: on `push` and `pull_request`; one `ubuntu-latest` job: checkout, setup-python (`python-version-file: .python-version`), install, typecheck, lint, interfaces, `.venv/bin/pytest -q`.
 
 ## Credentials manifest
 

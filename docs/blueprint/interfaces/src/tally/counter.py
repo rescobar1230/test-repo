@@ -5,12 +5,16 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class WordCount:
+    """One word and how many times it occurs."""
+
     word: str
     count: int
 
 
 @dataclass(frozen=True)
 class Tally:
+    """The total word count and the ranked top words."""
+
     total: int
     top: tuple[WordCount, ...]
 
