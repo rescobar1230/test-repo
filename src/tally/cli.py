@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import select
 import sys
 from collections.abc import Sequence
 from io import TextIOWrapper
@@ -11,6 +12,7 @@ from tally.counter import count
 from tally.errors import (
     InputNotFoundError,
     InputReadError,
+    InputTimeoutError,
     InvalidTopError,
     OutputWriteError,
     TallyError,
@@ -29,12 +31,30 @@ def _positive_int(value: str) -> int:
     return parsed
 
 
+def _wait_seconds(value: str) -> int:
+    """Return value as an int >= 1, or raise an argparse error otherwise."""
+    try:
+        parsed = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid int value: {value!r}") from None
+    if parsed < 1:
+        raise argparse.ArgumentTypeError(f"--wait must be at least 1, got {parsed}")
+    return parsed
+
+
 def _build_parser() -> argparse.ArgumentParser:
-    """Return the argument parser for ``tally [FILE] [--top N] [--json]``."""
+    """Return the argument parser for ``tally [FILE] [--top N] [--json] [--wait SECONDS]``."""
     parser = argparse.ArgumentParser(prog="tally")
     parser.add_argument("file", nargs="?", help="input file (default: stdin)")
     parser.add_argument("--top", type=_positive_int, default=5, help="number of top words")
     parser.add_argument("--json", action="store_true", help="print JSON instead of text")
+    parser.add_argument(
+        "--wait",
+        type=_wait_seconds,
+        default=None,
+        metavar="SECONDS",
+        help="give up if stdin sends no input within SECONDS",
+    )
     return parser
 
 
@@ -46,9 +66,11 @@ def _decode(data: bytes, path: str) -> str:
         raise InputReadError(path, "invalid UTF-8") from None
 
 
-def _read_input(path: str | None) -> str:
+def _read_input(path: str | None, wait: int | None) -> str:
     """Return the text read from path, or from stdin when path is None."""
     if path is None:
+        if wait is not None and not select.select([sys.stdin.buffer], [], [], wait)[0]:
+            raise InputTimeoutError(wait)
         return _decode(sys.stdin.buffer.read(), "<stdin>")
     try:
         with open(path, "rb") as handle:
@@ -62,8 +84,11 @@ def _read_input(path: str | None) -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     """Run tally and return the process exit code.
 
-    Usage: ``tally [FILE] [--top N] [--json]``. Reads FILE, or stdin when FILE is omitted.
+    Usage: ``tally [FILE] [--top N] [--json] [--wait SECONDS]``. Reads FILE or stdin when FILE
+    is omitted.
     ``--top`` is an int >= 1 (argparse rejects others with exit 2); default 5.
+    ``--wait`` is an int >= 1 (argparse rejects others with exit 2); with stdin, if no byte
+    arrives within SECONDS, raises ``InputTimeoutError(SECONDS)``; ignored when FILE is given.
     Text output, one line each: ``total: <n>`` then ``<word> <count>`` per top word.
     JSON output: ``json.dumps({"total": n, "top": [{"word": w, "count": c}, ...]})`` on one line.
     stdout is reconfigured to UTF-8 before writing; stdin and FILE are decoded as strict UTF-8.
@@ -77,7 +102,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     """
     args = _build_parser().parse_args(argv)
     try:
-        tally = count(tokenize(_read_input(args.file)), args.top)
+        tally = count(tokenize(_read_input(args.file, args.wait)), args.top)
         try:
             if isinstance(sys.stdout, TextIOWrapper):
                 sys.stdout.reconfigure(encoding="utf-8")

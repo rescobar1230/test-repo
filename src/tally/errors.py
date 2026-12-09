@@ -21,6 +21,14 @@ class InvalidTopError(TallyError):
         self.top = top
 
 
+class InputTimeoutError(TallyError):
+    """No input arrived on stdin within the wait."""
+
+    def __init__(self, seconds: int) -> None:
+        super().__init__(f"no input within {seconds}s")
+        self.seconds = seconds
+
+
 class InputReadError(TallyError):
     """The input file exists but cannot be read."""
 

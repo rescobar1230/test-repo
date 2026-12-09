@@ -3,11 +3,18 @@
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
 
-from tests.acceptance.conftest import LOCALE_ENV, REPO_ROOT, RunTally, RunTallyBytes
+from tests.acceptance.conftest import (
+    LOCALE_ENV,
+    REPO_ROOT,
+    RunTally,
+    RunTallyBytes,
+    held_tally,
+)
 
 SAMPLE = "tests/fixtures/sample.txt"
 TIES = "tests/fixtures/ties.txt"
@@ -167,3 +174,58 @@ def test_installed_console_script(args: tuple[str, ...], expected_first_line: st
     )
     assert completed.returncode == 0
     assert completed.stdout.splitlines()[0] == expected_first_line
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "x"], ids=["W1", "W2", "W3"])
+def test_wait_rejects_values_below_one_or_non_int(
+    run_tally: RunTally,
+    value: str,
+) -> None:
+    """Criterion 1: --wait 0, -1, and x are argparse usage errors (exit 2)."""
+    exit_code, stdout, stderr = run_tally("--wait", value, stdin="")
+    assert exit_code == 2
+    assert stdout == ""
+    assert "usage:" in stderr
+    assert "argument --wait" in stderr
+
+
+def test_wait_times_out_when_no_byte_arrives() -> None:
+    """Criterion 2: stdin held open with no bytes and --wait 1 exits 1 after about 1s."""
+    started = time.monotonic()
+    with held_tally("--wait", "1") as tally:
+        exit_code, stdout, stderr = tally.wait(timeout=5)
+    elapsed = time.monotonic() - started
+    assert exit_code == 1
+    assert stdout == b""
+    assert stderr == b"tally: no input within 1s\n"
+    assert elapsed < 3
+
+
+def test_wait_does_not_fire_after_the_first_byte() -> None:
+    """Criterion 3: a first byte within the wait disables the timeout for the remaining input."""
+    with held_tally("--wait", "1") as tally:
+        tally.write(b"one two ")
+        time.sleep(1.5)
+        tally.write(b"two\n")
+        tally.close_stdin()
+        exit_code, stdout, stderr = tally.wait(timeout=5)
+    assert exit_code == 0
+    assert stdout == b"total: 3\ntwo 2\none 1\n"
+    assert stderr == b""
+
+
+def test_wait_has_no_effect_with_file() -> None:
+    """Criterion 5: with FILE, --wait is ignored and the file result prints."""
+    with held_tally(SAMPLE, "--wait", "1") as tally:
+        exit_code, stdout, stderr = tally.wait(timeout=5)
+    assert exit_code == 0
+    assert stdout == b"total: 14\nthe 4\ncat 2\nsat 2\ncats 1\ndog 1\n"
+    assert stderr == b""
+
+
+def test_wait_treats_eof_as_input(run_tally: RunTally) -> None:
+    """Criterion 6: EOF before any byte counts as input, so empty stdin prints total: 0."""
+    exit_code, stdout, stderr = run_tally("--wait", "1", stdin="")
+    assert exit_code == 0
+    assert stdout == "total: 0\n"
+    assert stderr == ""
