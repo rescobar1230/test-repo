@@ -6,8 +6,11 @@ from collections.abc import Sequence
 def main(argv: Sequence[str] | None = None) -> int:
     """Run tally and return the process exit code.
 
-    Usage: ``tally [FILE] [--top N] [--json]``. Reads FILE, or stdin when FILE is omitted.
+    Usage: ``tally [FILE] [--top N] [--json] [--wait SECONDS]``. Reads FILE or stdin when FILE
+    is omitted.
     ``--top`` is an int >= 1 (argparse rejects others with exit 2); default 5.
+    ``--wait`` is an int >= 1 (argparse rejects others with exit 2); with stdin, if no byte
+    arrives within SECONDS, raises ``InputTimeoutError(SECONDS)``; ignored when FILE is given.
     Text output, one line each: ``total: <n>`` then ``<word> <count>`` per top word.
     JSON output: ``json.dumps({"total": n, "top": [{"word": w, "count": c}, ...]})`` on one line.
     stdout is reconfigured to UTF-8 before writing; stdin and FILE are decoded as strict UTF-8.
