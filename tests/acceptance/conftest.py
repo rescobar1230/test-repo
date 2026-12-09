@@ -1,8 +1,11 @@
 """Shared fixtures for acceptance tests."""
 
+import contextlib
 import os
 import subprocess
 import sys
+from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Literal, Protocol, cast, overload
 
@@ -11,6 +14,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LOCALE_ENV = {"LC_ALL": "C.UTF-8"}
 BASE_ENV = {**os.environ, "PYTHONPATH": "src", **LOCALE_ENV}
+TALLY_COMMAND = "import sys; from tally.cli import main; sys.exit(main())"
 TextResult = tuple[int, str, str]
 BytesResult = tuple[int, bytes, bytes]
 
@@ -127,3 +131,59 @@ def run_tally_bytes() -> RunTallyBytes:
         return _run(args, stdin, stdout, env, text=False)
 
     return run
+
+
+@dataclass
+class HeldTally:
+    """A running tally process whose stdin pipe the test controls."""
+
+    process: subprocess.Popen[bytes]
+
+    def write(self, data: bytes) -> None:
+        """Write data to the process's stdin and flush it, if the pipe is still open."""
+        stdin = self.process.stdin
+        assert stdin is not None
+        with contextlib.suppress(BrokenPipeError):
+            stdin.write(data)
+            stdin.flush()
+
+    def close_stdin(self) -> None:
+        """Close the process's stdin write end, ignoring an already dead pipe."""
+        stdin = self.process.stdin
+        if stdin is not None and not stdin.closed:
+            with contextlib.suppress(OSError):
+                stdin.close()
+
+    def wait(self, timeout: float = 5) -> BytesResult:
+        """Wait for exit within timeout, killing the process if it overruns, and return output."""
+        try:
+            exit_code = self.process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            exit_code = self.process.wait()
+        stdout = self.process.stdout.read() if self.process.stdout is not None else b""
+        stderr = self.process.stderr.read() if self.process.stderr is not None else b""
+        return exit_code, stdout, stderr
+
+
+@contextlib.contextmanager
+def held_tally(*args: str, env: dict[str, str] | None = None) -> Iterator[HeldTally]:
+    """Start tally with stdin as an open pipe; always close it and reap the process."""
+    process = subprocess.Popen(
+        [sys.executable, "-c", TALLY_COMMAND, *args],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        cwd=REPO_ROOT,
+        env={**BASE_ENV, **(env or {})},
+    )
+    tally = HeldTally(process)
+    try:
+        yield tally
+    finally:
+        tally.close_stdin()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
