@@ -229,3 +229,43 @@ def test_wait_treats_eof_as_input(run_tally: RunTally) -> None:
     assert exit_code == 0
     assert stdout == "total: 0\n"
     assert stderr == ""
+
+
+STOP = "tests/fixtures/stop.txt"
+
+
+def test_stop_words_excluded_from_text_output(run_tally: RunTally) -> None:
+    """Criterion 1 and 2: STOPFILE words, stripped and lowercased, leave text output."""
+    exit_code, stdout, stderr = run_tally(SAMPLE, "--stop-words", STOP)
+    assert exit_code == 0
+    assert stdout == "total: 8\nsat 2\ncats 1\ndog 1\nmat 1\nno 1\n"
+    assert stderr == ""
+
+
+def test_stop_words_excluded_from_json_output(run_tally: RunTally) -> None:
+    """Criterion 5: --json applies the same exclusion to total and top."""
+    exit_code, stdout, stderr = run_tally(SAMPLE, "--top", "2", "--json", "--stop-words", STOP)
+    assert exit_code == 0
+    assert (
+        stdout
+        == '{"total": 8, "top": [{"word": "sat", "count": 2}, {"word": "cats", "count": 1}]}\n'
+    )
+    assert stderr == ""
+
+
+def test_missing_stop_words_file_fails_like_missing_input(run_tally: RunTally) -> None:
+    """Criterion 3: a missing STOPFILE prints the file-not-found error and exits 1."""
+    exit_code, stdout, stderr = run_tally(SAMPLE, "--stop-words", "missing-stop.txt")
+    assert exit_code == 1
+    assert stdout == ""
+    assert stderr == "tally: file not found: missing-stop.txt\n"
+
+
+def test_invalid_utf8_stop_words_file_is_a_read_error(run_tally: RunTally, tmp_path: Path) -> None:
+    """Criterion 4: STOPFILE is strict UTF-8, mapped to the input file's read error."""
+    stop_file = tmp_path / "stop-words.txt"
+    stop_file.write_bytes(b"\xff\xfe\n")
+    exit_code, stdout, stderr = run_tally(SAMPLE, "--stop-words", str(stop_file))
+    assert exit_code == 1
+    assert stdout == ""
+    assert stderr == f"tally: cannot read {stop_file}: invalid UTF-8\n"
