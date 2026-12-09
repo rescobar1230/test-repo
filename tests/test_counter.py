@@ -42,3 +42,36 @@ def test_count_rejects_top_below_one(words: list[str], top: int) -> None:
         count(words, top)
     assert str(excinfo.value) == "--top must be at least 1, got 0"
     assert excinfo.value.top == 0
+
+
+def test_count_excludes_stop_words_from_total() -> None:
+    """Leave every word equal to a member of stop_words out of the total."""
+    assert count(["the", "cat", "the"], stop_words=frozenset({"the"})).total == 1
+
+
+def test_count_excludes_stop_words_from_top() -> None:
+    """Never rank a stop word in top and keep alphabetical tie breaks."""
+    expected = Tally(
+        7,
+        (
+            WordCount("a", 2),
+            WordCount("b", 2),
+            WordCount("c", 2),
+            WordCount("d", 1),
+        ),
+    )
+    words = ["b", "a", "c", "b", "a", "c", "d", "the"]
+    assert count(words, 5, stop_words=frozenset({"the"})) == expected
+
+
+def test_count_stop_word_matching_is_exact() -> None:
+    """Exclude a stop word exactly, never a token it is a prefix of."""
+    expected = Tally(1, (WordCount("then", 1),))
+    words = ["the", "then", "the"]
+    assert count(words, 5, stop_words=frozenset({"the"})) == expected
+
+
+def test_count_with_empty_stop_words_changes_nothing() -> None:
+    """Return the same tally as the default when stop_words is empty."""
+    expected = Tally(3, (WordCount("b", 2), WordCount("a", 1)))
+    assert count(["b", "a", "b"], 5, stop_words=frozenset()) == expected
